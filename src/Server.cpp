@@ -136,9 +136,7 @@ void Server::handleClientData(size_t index) {
 
     if (bytes_read <= 0) {
         std::cout << "[LOG] Client disconnected! Closed fd: " << client_fd << std::endl;
-        close(client_fd);
-        _clients.erase(client_fd);
-        _fds.erase(_fds.begin() + index);
+        removeClient(client_fd);
         return;
     }
 	else
@@ -161,7 +159,7 @@ void Server::handleClientData(size_t index) {
 	
 }
 
-void Server::handleCommand(int client_fd, const std::string& line) {
+bool Server::handleCommand(int client_fd, const std::string& line) {
     std::istringstream iss(line);
     std::string command;
     iss >> command;
@@ -169,7 +167,7 @@ void Server::handleCommand(int client_fd, const std::string& line) {
 
 	//en başta boşluk varsa atlar ve mesela PASSden sonrak ilk boşluğa kadar oaln kısmı command'a atar.
     if (command.empty())
-        return;
+        return true;
 
 	//geri kalan her sözcüğü bir argüman olarak alır ve arka arkaya ekler
     std::vector<std::string> args;
@@ -179,6 +177,7 @@ void Server::handleCommand(int client_fd, const std::string& line) {
 		//: olan komutları işler
 		if (arg[0] == ':')
 		{
+			//argümanın başında : var ise onu yok sayar ve sonrasını tek bir argüman olarak işler
 			std::string rest;
 			//:'dan sonrasını komple restin içine atar
 			std::getline(iss, rest);
@@ -196,11 +195,11 @@ void Server::handleCommand(int client_fd, const std::string& line) {
     if (command == "PASS") {
         if (args.empty()) {
 			sendReply(client_fd, ":ircserv 461 * PASS :Not enough parameters");
-			return;
+			return true;
         }
         if (client.getHasPassword() || client.getIsRegistered()) {
             sendReply(client_fd, ":ircserv 462 * :You may not reregister");
-            return;
+            return true;
         }
         if (args[0] == _password) {
             client.setHasPassword(true);
@@ -213,18 +212,18 @@ void Server::handleCommand(int client_fd, const std::string& line) {
 	{
 		if (!client.getHasPassword()) {
 			sendReply(client_fd, ":ircserv 451 * :You have not registered");
-			return;
+			return true;
 		}
 		if (args.empty()) {
 			sendReply(client_fd, ":ircserv 461 * NICK :Not enough parameters");
-			return;
+			return true;
 		}
 		std::map<int, Client>::iterator it = _clients.begin();
 		while (it != _clients.end())
 		{
 			if (it->first != client_fd && it->second.getNickname() == args[0]) {
                 sendReply(client_fd, ":ircserv 433 * " + args[0] + " :Nickname is already in use");
-                return;
+                return true;
             }
 			++it;
 		}
@@ -235,27 +234,45 @@ void Server::handleCommand(int client_fd, const std::string& line) {
     {
         if (!client.getHasPassword()) {
             sendReply(client_fd, ":ircserv 451 * :You have not registered");
-            return;
+            return true;
         }
         if (client.getIsRegistered()) {
             sendReply(client_fd, ":ircserv 462 * :You may not reregister");
-            return;
+            return true;
         }
         if (args.size() < 4) {
             sendReply(client_fd, ":ircserv 461 * USER :Not enough parameters");
-            return;
+            return true;
         }
         client.setUsername(args[0]);
     }
-
+	else if (command == "PING")
+	{
+		if (args.empty())
+		{
+			sendReply(client_fd, ":ircserv 409 * :No origin specified");
+			return true;
+		}
+		sendReply(client_fd, ":ircserv PONG ircserv :" + args[0]);
+	}
+	else if (command == "QUIT")
+	{
+		std::string reason;
+		reason = "Client Quit";
+		if (!args.empty())
+			reason = args[0];
+		std::cout << "[INFO] Client " << client_fd << " quit (" << reason << ")" << std::endl;
+		sendReply(client_fd, "ERROR :Closing Link: " + reason);
+		removeClient(client_fd);
+		return false;
+	}
     if (!client.getIsRegistered() && client.getHasPassword()
         && !client.getNickname().empty() && !client.getUsername().empty()) {
         client.setIsRegistered(true);
         sendReply(client_fd, ":ircserv 001 " + client.getNickname() + " :Welcome to the ft_irc Network, " + client.getNickname());
         std::cout << "[LOG] Client fd " << client_fd << " registered as " << client.getNickname() << std::endl;
     }
-	
-	
+	return true;
 }
 
 //sunucudan istemciye mesaj gönderirken her zaman \r\n ekliyoruz mesajın sonuna bu şekilde daha güvenli oluyprmuş
@@ -263,4 +280,19 @@ void Server::sendReply(int client_fd, const std::string& message) {
     std::string full_msg = message + "\r\n";
     if (send(client_fd, full_msg.c_str(), full_msg.size(), 0) < 0)
         std::cerr << "[ERROR] Failed to send message to fd: " << client_fd << std::endl;
+}
+
+void Server::removeClient(int client_fd)
+{
+	close(client_fd);
+	_clients.erase(client_fd);
+
+	for (size_t i = 0; i < _fds.size(); ++i)
+	{
+		if (_fds[i].fd == client_fd)
+		{
+			_fds.erase(_fds.begin() + i);
+			break;
+		}
+	}
 }
