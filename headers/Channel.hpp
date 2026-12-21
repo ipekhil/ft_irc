@@ -18,6 +18,19 @@ public:
 	Channel(const Channel &other);
 	Channel &operator=(const Channel &other);
 	~Channel();
+
+	void addMember(int fd);
+	void removeMember(int fd);
+	bool isMember(int fd) const;
+
+	void addOperator(int fd);
+	void removeOperator(int fd);
+	bool isOperator(int fd) const;
+
+	const std::string& getName() const;
+	const std::string& getTopic() const;
+	void setTopic(const std::string& topic);
+	const std::set<int>& getMembers() const;
 };
 
 

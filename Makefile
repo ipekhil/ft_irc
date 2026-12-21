@@ -6,7 +6,11 @@ SRC_DIR     = src
 
 SRCS        = $(SRC_DIR)/main.cpp \
               $(SRC_DIR)/Server.cpp \
-              $(SRC_DIR)/Client.cpp
+              $(SRC_DIR)/Client.cpp \
+			  $(SRC_DIR)/Channel.cpp \
+			  $(SRC_DIR)/ChatCmds.cpp \
+			  $(SRC_DIR)/OpCmds.cpp \
+
 
 OBJS = $(SRCS:.cpp=.o)
 

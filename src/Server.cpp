@@ -267,6 +267,22 @@ bool Server::handleCommand(int client_fd, const std::string& line) {
 		removeClient(client_fd);
 		return false;
 	}
+	else if (command == "JOIN" || command == "PART" || command == "PRIVMSG"
+	 || command == "KICK" || command == "INVITE" ||command == "TOPIC" || command == "MODE")
+	{
+		if (!client.getIsRegistered()) {
+			sendReply(client_fd, ":ircserv 451 * :You have not registered");
+            return true;
+		}
+		if (command == "JOIN") cmdJoin(client_fd, args);
+		else if (command == "PART") cmdPart(client_fd, args);
+		else if (command == "PRIVMSG") cmdPrivmsg(client_fd, args);
+		else if (command == "KICK") cmdKick(client_fd, args);
+		else if (command == "INVITE") cmdInvite(client_fd, args);
+		else if (command == "TOPIC") cmdTopic(client_fd, args);
+		else if (command == "MODE") cmdMode(client_fd, args);
+	}
+	
     if (!client.getIsRegistered() && client.getHasPassword()
         && !client.getNickname().empty() && !client.getUsername().empty()) {
         client.setIsRegistered(true);
