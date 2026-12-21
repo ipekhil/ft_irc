@@ -40,6 +40,8 @@ private:
 	void cmdInvite(int client_fd, const std::vector<std::string>& args);
 	void cmdTopic(int client_fd, const std::vector<std::string>& args);
 	void cmdMode(int client_fd, const std::vector<std::string>& args);
+	void broadcast(const Channel& ch, const std::string& msg); // kanaldaki herkese mesaj
+	int  getFdByNick(const std::string& nick);// nick'ten fd bulur
 public:
     Server(int port, const std::string& password);
     ~Server();

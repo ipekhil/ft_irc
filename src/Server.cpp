@@ -7,6 +7,11 @@
 #include <stdexcept>
 #include <iostream>
 #include <sstream>
+#include <cerrno>   // errno ve EINTR için
+#include <csignal>  // sig_atomic_t için
+
+extern volatile sig_atomic_t g_running; // main.cpp'deki değişkeni kullan
+
 Server::Server(int port, const std::string& password) : _port(port), _password(password), _server_fd(-1) 
 {
     setupSocket();
@@ -73,9 +78,12 @@ void Server::setupSocket() {
 void Server::start() {
     std::cout << "[INFO] Entering main poll() loop..." << std::endl;
 
-    while (true) {
+    while (g_running)// Ctrl+C gelene kadar dön
+	{
         int poll_count = poll(&_fds[0], _fds.size(), -1);//listedeki tğm soketleri süresi izle. -1 süresz beklemek demektir
         if (poll_count < 0) {
+			if (errno == EINTR) // poll'u Ctrl+C böldü, bu bir hata değil, kapanma isteği
+                break;
             std::cerr << "[ERROR] poll() failed" << std::endl;
             break;
         }
@@ -92,6 +100,7 @@ void Server::start() {
             }
         }
     }
+	std::cout << "[INFO] Server shutting down..." << std::endl;
 }
 
 void Server::acceptNewClient() {

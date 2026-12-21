@@ -10,6 +10,12 @@ private:
 	std::string _topic;
 	std::set<int> _members;
 	std::set<int> _operators;
+	
+	bool          _inviteOnly;
+	bool          _topicRestricted;
+	std::string   _key;
+	size_t        _limit;
+	std::set<int> _invited;
 
 
 public:
@@ -31,6 +37,12 @@ public:
 	const std::string& getTopic() const;
 	void setTopic(const std::string& topic);
 	const std::set<int>& getMembers() const;
+
+	bool isInviteOnly() const;       void setInviteOnly(bool v);
+	bool isTopicRestricted() const;  void setTopicRestricted(bool v);
+	const std::string& getKey() const; void setKey(const std::string& k);
+	size_t getLimit() const;         void setLimit(size_t l);
+	void addInvite(int fd);  bool isInvited(int fd) const;  void removeInvite(int fd);
 };
 
 
