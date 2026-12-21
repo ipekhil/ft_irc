@@ -154,7 +154,8 @@ void Server::handleClientData(size_t index) {
 		buf.erase(0, pos + 1);
 		if (!line.empty() && line[line.size() - 1] == '\r')
     		line.erase(line.size() - 1);
-		handleCommand(client_fd, line);
+		if(!handleCommand(client_fd, line))//false dönerse döngüden çık
+			return;
 	}
 	
 }
