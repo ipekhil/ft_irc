@@ -18,12 +18,38 @@ void Server::cmdJoin(int client_fd, const std::vector<std::string>& args) {
     Channel& ch = _channels.find(chName)->second;//oda mapte kesin var. ilk parametre ad, ikinci parametre odanın kendisiydi, odayı refere ediyoruz
     if (ch.isMember(client_fd))
         return;//zzaten üyeyse bir şey yapma
+
+	// hata mesajlarında nick lazım diye client'ı buraya taşıdım
+	Client& client = _clients.find(client_fd)->second;
+	std::string nick = client.getNickname();
+
+	if (!isNew) {
+		// +i açıksa sadece davetli olanlar girebilir
+		if (ch.isInviteOnly() && !ch.isInvited(client_fd)) {
+			sendReply(client_fd, ":ircserv 473 " + nick + " " + chName + " :Cannot join channel (+i)");
+			return;
+		}
+		// +k açıksa args[1] ile şifre eşleşmeli
+		if (!ch.getKey().empty()) {
+			std::string key = (args.size() > 1) ? args[1] : "";
+			if (key != ch.getKey()) {
+				sendReply(client_fd, ":ircserv 475 " + nick + " " + chName + " :Cannot join channel (+k)");
+				return;
+			}
+		}
+		// +l açıksa (0'dan büyükse) oda dolduysa almıyorum
+		if (ch.getLimit() > 0 && ch.getMembers().size() >= ch.getLimit()) {
+			sendReply(client_fd, ":ircserv 471 " + nick + " " + chName + " :Cannot join channel (+l)");
+			return;
+		}
+	}
     ch.addMember(client_fd);//yeni üyeyse üye listesine ekle
+	ch.removeInvite(client_fd); // davetle girdiyse tek kullanımlık olsun
     if (isNew)//ve ilkse operatör yap
         ch.addOperator(client_fd);
 
 	// mesajın başında kimin girdiğini yazmak için client bilgilerini aldım
-	Client& client = _clients.find(client_fd)->second;
+	//Client& client = _clients.find(client_fd)->second; üste taşıdık
 	std::string prefix = ":" + client.getNickname() + "!" + client.getUsername() + "@localhost";
 	std::string joinMsg = prefix + " JOIN " + chName;
 

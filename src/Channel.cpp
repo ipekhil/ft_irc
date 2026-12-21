@@ -105,3 +105,13 @@ void Channel::setLimit(size_t limit) { _limit = limit; }
 
 // davetli fd'yi sete atıyorum; zaten varsa set tekrar eklemiyor
 void Channel::addInvite(int client_fd) { _invited.insert(client_fd); }
+
+// davet listesinde var mı diye bakıyorum
+bool Channel::isInvited(int client_fd) const {
+	return _invited.find(client_fd) != _invited.end();
+}
+
+// davetle girdikten veya çıkınca eski daveti siliyorum
+void Channel::removeInvite(int client_fd) {
+	_invited.erase(client_fd);
+}

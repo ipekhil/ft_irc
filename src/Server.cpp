@@ -310,6 +310,34 @@ void Server::sendReply(int client_fd, const std::string& message) {
 
 void Server::removeClient(int client_fd)
 {
+	// _clients'tan silmeden önce nick'i alıyorum ki odalardakilere QUIT duyurusu gidebilsin
+	std::map<int, Client>::iterator cit = _clients.find(client_fd);
+	if (cit != _clients.end()) {
+		std::string quitMsg = ":" + cit->second.getNickname() + "!" + cit->second.getUsername() + "@localhost QUIT :Client quit";
+
+		for (std::map<std::string, Channel>::iterator it = _channels.begin(); it != _channels.end(); ) {
+			Channel& ch = it->second;
+			ch.removeInvite(client_fd); // fd sonradan başkasına verilirse eski davet ona kalmasın
+			if (ch.isMember(client_fd)) {
+				const std::set<int>& members = ch.getMembers();
+				for (std::set<int>::const_iterator mit = members.begin(); mit != members.end(); ++mit) {
+					if (*mit != client_fd)
+						sendReply(*mit, quitMsg);
+				}
+				ch.removeMember(client_fd);
+				ch.removeOperator(client_fd);
+			}
+			// c++98'de erase iterator döndürmediği için önce kopyalayıp it'i bir ileri alıyorum
+			if (ch.getMembers().empty()) {
+				std::map<std::string, Channel>::iterator toErase = it;
+				++it;
+				_channels.erase(toErase);
+			} else {
+				++it;
+			}
+		}
+	}
+
 	close(client_fd);
 	_clients.erase(client_fd);
 
